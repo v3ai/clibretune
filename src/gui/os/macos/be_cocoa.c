@@ -104,6 +104,7 @@ extern lc_cgctx CGBitmapContextCreate(void *data, size_t width, size_t height,
                                       size_t bits_per_component, size_t bytes_per_row,
                                       lc_cgcs cs, lt_u32 bitmap_info);
 extern lc_cgimg CGBitmapContextCreateImage(lc_cgctx ctx);
+extern void *CGBitmapContextGetData(lc_cgctx ctx);
 extern void CGContextRelease(lc_cgctx ctx);
 extern void CGImageRelease(lc_cgimg img);
 extern void CGContextDrawImage(lc_cgctx ctx, lc_cgrect rect, lc_cgimg img);
@@ -117,6 +118,10 @@ extern void CFRelease(const void *cf);
  * 32-bit word 0x00RRGGBB, exactly the lt_canvas pixel format on the
  * little-endian Macs (x86_64, arm64). */
 #define CO_BITMAP_INFO 0x2006UL
+/* kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little: native-endian 0xAARRGGBB words
+ * with premultiplied colour (the dock icon) */
+#define CO_BITMAP_PREMUL 0x2002UL
+#define CO_ICON_PX 512
 #define CO_INTERP_NONE 1
 
 /* ---- AppKit constants -------------------------------------------------- */
@@ -134,6 +139,7 @@ typedef lc_id (*lc_f_id_id)(lc_id, lc_sel, lc_id);
 typedef lc_id (*lc_f_id_cstr)(lc_id, lc_sel, const char *);
 typedef lc_id (*lc_f_id_dbl)(lc_id, lc_sel, double);
 typedef lc_id (*lc_f_id_rect)(lc_id, lc_sel, lc_cgrect);
+typedef lc_id (*lc_f_id_ptr_size)(lc_id, lc_sel, void *, lc_cgsize);
 typedef lc_id (*lc_f_id_rect_ul_ul_b)(lc_id, lc_sel, lc_cgrect, unsigned long, unsigned long,
                                        signed char);
 typedef lc_id (*lc_f_id_ul_id_id_b)(lc_id, lc_sel, unsigned long, lc_id, lc_id, signed char);
@@ -967,6 +973,64 @@ static void lc_set_fullscreen(lt_backend *b, int on)
     }
 }
 
+/* Dock icon of the running app: the logo at 512 px in a CGImage wrapped in an NSImage,
+ * [NSApp setApplicationIconImage:]. CoreGraphics owns the bitmap memory, so the image never
+ * points at a buffer of ours. */
+static void lc_set_icon(lt_backend *b, lt_appicon_fn render)
+{
+    lc_state *s = (lc_state *)b->impl;
+    lc_id pool, img;
+    lc_cgcs cs;
+    lc_cgctx bmp;
+    lc_cgimg cgi = NULL;
+    lc_cgsize sz;
+    lt_u32 *px;
+    size_t i, n = (size_t)CO_ICON_PX * (size_t)CO_ICON_PX;
+    if (s == NULL || !s->opened || s->app == NULL || render == NULL) {
+        return;
+    }
+    cs = CGColorSpaceCreateDeviceRGB();
+    if (cs == NULL) {
+        return;
+    }
+    bmp = CGBitmapContextCreate(NULL, (size_t)CO_ICON_PX, (size_t)CO_ICON_PX, 8,
+                                (size_t)CO_ICON_PX * 4U, cs, (lt_u32)CO_BITMAP_PREMUL);
+    CGColorSpaceRelease(cs);
+    if (bmp == NULL) {
+        return;
+    }
+    px = (lt_u32 *)CGBitmapContextGetData(bmp);
+    if (px != NULL) {
+        memset(px, 0, n * 4U);
+        render(px, CO_ICON_PX);
+        for (i = 0; i < n; i++) {           /* straight -> premultiplied alpha */
+            lt_u32 v = px[i], a = (v >> 24) & 0xFFU;
+            if (a != 0xFFU) {
+                lt_u32 r = (((v >> 16) & 0xFFU) * a + 127U) / 255U;
+                lt_u32 g = (((v >> 8) & 0xFFU) * a + 127U) / 255U;
+                lt_u32 bl = ((v & 0xFFU) * a + 127U) / 255U;
+                px[i] = (a << 24) | (r << 16) | (g << 8) | bl;
+            }
+        }
+        cgi = CGBitmapContextCreateImage(bmp);
+    }
+    CGContextRelease(bmp);
+    if (cgi == NULL) {
+        return;
+    }
+    pool = lc_pool_new();
+    sz.w = (double)CO_ICON_PX;
+    sz.h = (double)CO_ICON_PX;
+    img = CO_SEND(lc_f_id_ptr_size)(lc_send0(lc_cls("NSImage"), "alloc"),
+                                    lc_sel_of("initWithCGImage:size:"), (void *)cgi, sz);
+    if (img != NULL) {
+        lc_send_void_id(s->app, "setApplicationIconImage:", img);
+        lc_send_void0(img, "release");
+    }
+    CGImageRelease(cgi);
+    lc_pool_drain(pool);
+}
+
 static void lc_beep(lt_backend *b)
 {
     LT_UNUSED(b);
@@ -1195,6 +1259,7 @@ lt_backend *lt_backend_cocoa_create(void)
     b->set_fullscreen = lc_set_fullscreen;
     b->beep = lc_beep;
     b->present_rects = lc_present_rects;
+    b->set_icon = lc_set_icon;
     b->impl = s;
     return b;
 }

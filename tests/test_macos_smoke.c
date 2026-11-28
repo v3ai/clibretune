@@ -18,6 +18,15 @@
 #define SMOKE_RUN_MS 1000.0
 #define SMOKE_HARD_LIMIT_MS 8000.0
 
+/* half-transparent red icon */
+static void smoke_icon(lt_u32 *argb, int size)
+{
+    int i;
+    for (i = 0; i < size * size; i++) {
+        argb[i] = 0x80E0442BUL;
+    }
+}
+
 LT_TEST(cocoa_smoke)
 {
     lt_backend *b = lt_backend_cocoa_create();
@@ -88,6 +97,12 @@ LT_TEST(cocoa_smoke)
         (void)b->poll(b, &ev, 50);
     }
 
+    /* dock icon (setApplicationIconImage:) from a renderer: must not crash or leak */
+    LT_CHECK(b->set_icon != NULL);
+    if (b->set_icon != NULL) {
+        b->set_icon(b, smoke_icon);
+        (void)b->poll(b, &ev, 50);
+    }
     b->set_title(b, "clibretune smoke test (renamed)");
     if (b->set_clipboard != NULL && b->get_clipboard != NULL) {
         b->set_clipboard(b, "clibretune \xC3\xA9 clip");
