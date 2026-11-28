@@ -8,6 +8,7 @@
 #include <string.h>
 #include "feat.h"
 #include "recent_logic.h"
+#include "view_kit.h"
 
 typedef struct start_state {
     lt_recent rec;
@@ -356,8 +357,15 @@ static void start_pixels(lt_app *app, lt_rect area)
     lt_rect lc, rc;
     lt_ui_draw_fill(ui, area, t->bg_app);
     y = area.y + LT_MAX(lt_ui_px(ui, 28), (area.h - lt_ui_px(ui, 720)) / 3);
-    lt_ui_draw_text_in_f(ui, lt_rect_make(area.x, y, area.w, lt_ui_px(ui, 44)), "clibretune", t->text, 1,
-                         (int)LT_FONT_SANS_SEMIBOLD, 34);
+    {
+        /* the logo left of the title, the pair centred */
+        int ls = lt_ui_px(ui, 44), lg = lt_ui_px(ui, 12);
+        int tw = lt_vk_text_w(ui, (int)LT_FONT_SANS_SEMIBOLD, 34, "clibretune");
+        int lx = area.x + (area.w - (ls + lg + tw)) / 2;
+        lt_vk_logo(ui, lt_rect_make(lx, y, ls, ls));
+        lt_ui_draw_text_in_f(ui, lt_rect_make(lx + ls + lg, y, tw + lt_ui_px(ui, 8), ls),
+                             "clibretune", t->text, 0, (int)LT_FONT_SANS_SEMIBOLD, 34);
+    }
     lt_ui_draw_text_in_f(ui, lt_rect_make(area.x, y + lt_ui_px(ui, 44), area.w, lt_ui_px(ui, 22)),
                          "Open-source ECU tuning for rusEFI, FOME, Speeduino and MegaSquirt", t->muted, 1,
                          (int)LT_FONT_SANS, LT_UI_FS_LG);

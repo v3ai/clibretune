@@ -8,6 +8,7 @@
  */
 #include <string.h>
 #include "feat.h"
+#include "view_kit.h"
 #include "../tune/basetune.h"
 #include "../project/inidb.h"
 
@@ -84,14 +85,33 @@ static void about_draw(lt_app *app, lt_app_dialog *d)
     char msg[320];
     int w[2], w1 = -1;
     if (lt_ui_modal_begin(ui, "About clibretune", 680, 560, &d->open)) {
-        lt_ui_layout_row(ui, 1, &w1, 0);
-        lt_ui_text_style(ui, (int)LT_FONT_SANS_SEMIBOLD, LT_UI_FS_LG);
-        lt_ui_label_ex(ui, "clibretune " LT_APP_VERSION, t->text, LT_UI_ALIGN_LEFT);
-        lt_ui_text_style_reset(ui);
-        lt_ui_layout_row(ui, 1, &w1, 0);
         lt_snprintf(msg, sizeof(msg), "Open source ECU tuning software, in Universal C.  Build: %s (" __DATE__
                     ")  UI scale: %d%%", lt_app_build_id(), app->scale_pct);
-        lt_ui_label_ex(ui, msg, t->text2, LT_UI_ALIGN_LEFT);
+        if (lt_ui_cell_mode(ui)) {
+            lt_ui_layout_row(ui, 1, &w1, 0);
+            lt_ui_text_style(ui, (int)LT_FONT_SANS_SEMIBOLD, LT_UI_FS_LG);
+            lt_ui_label_ex(ui, "clibretune " LT_APP_VERSION, t->text, LT_UI_ALIGN_LEFT);
+            lt_ui_text_style_reset(ui);
+            lt_ui_layout_row(ui, 1, &w1, 0);
+            lt_ui_label_ex(ui, msg, t->text2, LT_UI_ALIGN_LEFT);
+        } else {
+            /* the logo, and beside it the name and version over the build line */
+            lt_rect lr, tr;
+            int half;
+            w[0] = 52; w[1] = -1;
+            lt_ui_layout_row(ui, 2, w, 52);
+            lr = lt_ui_layout_next(ui);
+            tr = lt_ui_layout_next(ui);
+            lt_vk_logo(ui, lr);
+            tr.x += lt_ui_px(ui, 6);
+            tr.w -= lt_ui_px(ui, 6);
+            half = tr.h / 2;
+            lt_ui_draw_text_in_f(ui, lt_rect_make(tr.x, tr.y + lt_ui_px(ui, 2), tr.w, half),
+                                 "clibretune " LT_APP_VERSION, t->text, 0,
+                                 (int)LT_FONT_SANS_SEMIBOLD, LT_UI_FS_XL);
+            lt_ui_draw_text_in_f(ui, lt_rect_make(tr.x, tr.y + half, tr.w, tr.h - half), msg,
+                                 t->text2, 0, (int)LT_FONT_SANS, LT_UI_FS_BASE);
+        }
         lt_ui_layout_row(ui, 1, &w1, 0);
         lt_ui_separator(ui);
         lt_ui_layout_row(ui, 1, &w1, lt_ui_cell_mode(ui) ? -20 : -40);

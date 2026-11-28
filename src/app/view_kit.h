@@ -41,6 +41,13 @@ void lt_vk_ring(lt_ui *ui, double cx, double cy, double radius, double w, double
 /* traffic-light colour for a 0..100 score (green / amber / orange / red) */
 lt_color lt_vk_score_color(int score);
 
+/* ---- the clibretune logo ---- */
+/* the logo (src/app/app_icon.c) as large as fits in r, centred; rendered once per pixel size
+ * and kept (a few sizes), then blitted; no-op in cell mode */
+void lt_vk_logo(lt_ui *ui, lt_rect r);
+/* free the kept logo images (tests) */
+void lt_vk_logo_release(void);
+
 /* ---- toolbar ---- */
 #define LT_VK_END      0   /* terminator */
 #define LT_VK_BTN      1   /* icon button with optional label / key hint */

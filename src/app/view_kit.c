@@ -8,6 +8,7 @@
 #include <string.h>
 #include <math.h>
 #include "view_kit.h"
+#include "app_icon.h"
 
 #define VK_RING_T 192
 #define VK_RING_I 384
@@ -206,6 +207,51 @@ lt_color lt_vk_score_color(int score)
     if (score >= 60) { return LT_RGB(0xFF, 0xC1, 0x07); }
     if (score >= 40) { return LT_RGB(0xFF, 0x98, 0x00); }
     return LT_RGB(0xF4, 0x43, 0x36);
+}
+
+/* ---- the clibretune logo ---- */
+/* premultiplied images of the logo by size, replaced round robin (start screen, About; a
+ * scale change brings a new size). lt_canvas_free tells a recorded frame that still shows an
+ * evicted image, so replacing one mid-session is safe. */
+#define VK_LOGO_KEEP 4
+static lt_canvas vk_logo_cv[VK_LOGO_KEEP];
+static int vk_logo_next = 0;
+
+static const lt_canvas *vk_logo_image(int size)
+{
+    lt_canvas *c;
+    int i;
+    for (i = 0; i < VK_LOGO_KEEP; i++) {
+        if (vk_logo_cv[i].px != NULL && vk_logo_cv[i].w == size) { return &vk_logo_cv[i]; }
+    }
+    c = &vk_logo_cv[vk_logo_next];
+    vk_logo_next = (vk_logo_next + 1) % VK_LOGO_KEEP;
+    lt_canvas_free(c);
+    lt_canvas_init(c, size, size);
+    lt_app_icon_render(c->px, size, LT_APP_ICON_PREMUL);
+    lt_canvas_touch(c);
+    return c;
+}
+
+static void vk_logo_draw(lt_gfx *g, lt_rect r, void *user)
+{
+    int size = LT_MIN(r.w, r.h);
+    LT_UNUSED(user);
+    if (size < 4 || size > 1024) { return; }
+    lt_gfx_blit_premul(g, r.x + (r.w - size) / 2, r.y + (r.h - size) / 2, vk_logo_image(size));
+}
+
+void lt_vk_logo(lt_ui *ui, lt_rect r)
+{
+    if (lt_ui_cell_mode(ui) || r.w < 4 || r.h < 4) { return; }
+    lt_ui_draw_custom(ui, r, vk_logo_draw, NULL);
+}
+
+void lt_vk_logo_release(void)
+{
+    int i;
+    for (i = 0; i < VK_LOGO_KEEP; i++) { lt_canvas_free(&vk_logo_cv[i]); }
+    vk_logo_next = 0;
 }
 
 /* ---- toolbar ---- */
