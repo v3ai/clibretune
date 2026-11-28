@@ -113,6 +113,27 @@ LT_TEST(offline)
     r = http(b, port, req, &len);
     LT_CHECK(r != NULL && strstr(r, " 403 ") != NULL);
     lt_free(r);
+    {
+        /* the favicon (no login needed) is the small logo, byte for byte the asset file */
+        static const char *const paths[2] = { "/favicon.ico", "/favicon.svg" };
+        size_t svg_n = 0;
+        char *svg = lt_file_read("assets/logo/clibretune-small.svg", &svg_n);
+        int k;
+        LT_CHECK(svg != NULL && svg_n > 100);
+        for (k = 0; k < 2 && svg != NULL; k++) {
+            const char *body;
+            lt_snprintf(req, sizeof(req), "GET %s HTTP/1.1\r\nHost: localhost:%d\r\n\r\n",
+                        paths[k], port);
+            r = http(b, port, req, &len);
+            LT_CHECK(r != NULL && strstr(r, " 200 ") != NULL);
+            LT_CHECK(r != NULL && strstr(r, "Content-Type: image/svg+xml\r\n") != NULL);
+            body = r != NULL ? strstr(r, "\r\n\r\n") : NULL;
+            LT_CHECK(body != NULL && strlen(body + 4) == svg_n &&
+                     memcmp(body + 4, svg, svg_n) == 0);
+            lt_free(r);
+        }
+        lt_free(svg);
+    }
     LT_CHECK(b->poll(b, &ev, 0) == 0);
     b->close(b);
     lt_free(b);

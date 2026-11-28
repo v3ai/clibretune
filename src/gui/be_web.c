@@ -53,9 +53,26 @@
 #define WEB_SEQ_GAP 256
 #define WEB_IDLE_MS 10000
 
+/* The favicon: assets/logo/clibretune-small.svg (written by tools/gen_logo.py; test_web checks
+ * the two are the same), as string chunks. Served at /favicon.ico and /favicon.svg. */
+static const char *const web_favicon_chunks[] = {
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\">\n",
+    "<rect width=\"512\" height=\"512\" rx=\"112\" fill=\"#0e0f11\"/>\n",
+    "<path d=\"M98.1 363.5A168 168 0 0 1 408.3 235.0\" fill=\"none\" "
+    "stroke=\"#ecebe8\" stroke-width=\"56\" stroke-linecap=\"round\"/>\n",
+    "<path d=\"M408.3 235.0A168 168 0 0 1 413.9 363.5\" fill=\"none\" "
+    "stroke=\"#e0442b\" stroke-width=\"56\" stroke-linecap=\"round\"/>\n",
+    "<path d=\"M256 306L317.5 207.6\" "
+    "stroke=\"#e0442b\" stroke-width=\"44\" stroke-linecap=\"round\"/>\n",
+    "<circle cx=\"256\" cy=\"306\" r=\"42\" fill=\"#ecebe8\"/>\n",
+    "</svg>\n",
+    NULL
+};
+
 /* The client page, as string chunks (each literal < 509 chars). */
 static const char *const web_page_chunks[] = {
     "<!DOCTYPE html><html><head><meta charset='utf-8'><title>clibretune</title>\n",
+    "<link rel='icon' type='image/svg+xml' href='/favicon.svg'>\n",
     "<style>html,body{margin:0;height:100%;overflow:hidden;background:#202020}canvas{display:block;outline:none}</style>\n",
     "</head><body><canvas id='c' tabindex='0'></canvas><script>\n",
     "var cv=document.getElementById('c'),cx=cv.getContext('2d'),seq=0,q=[],busy=false,rsT=0;\n",
@@ -509,8 +526,13 @@ static void handle_request(web *w, web_conn *c, const char *hdrs, const char *me
         respond_text(c, 405, "Method Not Allowed");
         return;
     }
-    if (is_get && strcmp(target, "/favicon.ico") == 0) {
-        respond(c, 204, "No Content", NULL, NULL, NULL, 0);
+    if (is_get && (strcmp(target, "/favicon.ico") == 0 || strcmp(target, "/favicon.svg") == 0)) {
+        lt_buf svg;
+        const char *const *p;
+        lt_buf_init(&svg);
+        for (p = web_favicon_chunks; *p != NULL; p++) lt_buf_puts(&svg, *p);
+        respond(c, 200, "OK", "image/svg+xml", NULL, svg.data, svg.len);
+        lt_buf_free(&svg);
         return;
     }
     cookie[0] = '\0';
