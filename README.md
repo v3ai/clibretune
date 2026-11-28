@@ -78,6 +78,12 @@ pre-release. `LT_VERSION=x.y.z ./build.sh app` sets the version the binary repor
   `settings.conf` (`ui_scale=auto|<percent>`; the `scale` key of older builds is ignored).
   Wrong size? `LT_SCALE_DEBUG=1 ./clibretune` prints every source and the decision; `--version` and
   Help > About show the build.
+- App icon: the windows show the logo on every backend (X11, Windows, the macOS Dock; the web UI's
+  favicon), and the Windows .exe carries it for Explorer. For a Linux menu entry, put the binary on
+  your `PATH` (e.g. `~/.local/bin/clibretune`) and install the desktop file and the icon:
+
+      install -Dm644 packaging/linux/clibretune.desktop ~/.local/share/applications/clibretune.desktop
+      install -Dm644 assets/logo/clibretune.svg ~/.local/share/icons/hicolor/scalable/apps/clibretune.svg
 
 ## Firmware update
 

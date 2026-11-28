@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=clibretune
+GenericName=ECU Tuning
+Comment=Open-source ECU tuning for rusEFI, FOME, Speeduino and MegaSquirt
+Exec=clibretune
+Icon=clibretune
+Terminal=false
+Categories=Utility;Engineering;
+StartupWMClass=clibretune
