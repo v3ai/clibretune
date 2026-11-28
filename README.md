@@ -1,4 +1,6 @@
-# clibretune
+# <img src="assets/logo/clibretune.svg" width="44" height="44" alt="" align="top"> clibretune
+
+![clibretune's main window: the ECU's settings tree on the left and a dashboard of live gauges for RPM, coolant temperature, throttle, MAP, air/fuel ratio, battery voltage, dwell and ignition timing, running against the built-in simulated ECU](site/img/dashboard.webp)
 
 clibretune is [LibreTune](https://github.com/RallyPat/LibreTune) rewritten in portable C: open-source ECU tuning software (INI-driven, rusEFI / Speeduino / MegaSquirt
 style): table, curve and INI dialog editing, AutoTune, dashboards, data logging and
@@ -10,6 +12,17 @@ channels, and a firmware flasher (ST DFU, OpenBLT over USB / UART / CAN, the Ard
 bootloader and Teensy HalfKay) with presets for the [miata-ecus](https://github.com/v3ai/miata-ecus) board
 and Speeduino.
 This is a from-scratch rewrite in Universal C (see [docs/UNIVERSAL_C.md](docs/UNIVERSAL_C.md)) with no third-party dependencies.
+
+| | |
+|---|---|
+| [![A 32 by 32 VE table, heat-colored, next to its 3D surface](site/img/tables.webp)](site/img/tables.webp) | [![AutoTune with recommended VE changes highlighted in the table and Tune Health scores beside it](site/img/autotune.webp)](site/img/autotune.webp) |
+| **Tables**: edit cells, 2D and 3D, with the live operating point | **AutoTune**: VE corrections from the wideband while you drive |
+| [![Data logging with RPM, MAP, throttle, air/fuel ratio and temperatures plotted live](site/img/datalog.webp)](site/img/datalog.webp) | [![The same dashboard drawn as text in a terminal, with large digit readouts and bar graphs](site/img/terminal.webp)](site/img/terminal.webp) |
+| **Data logging**: live graphs, recording to `.mlg` / `.msl` | **Terminal**: the whole program also runs in a text terminal |
+
+Screenshots: demo mode (`clibretune --demo`) with a rusEFI definition. Downloads for Linux, Windows and
+macOS are on the [releases page](https://github.com/v3ai/clibretune/releases/latest) and the
+[website](https://v3ai.github.io/clibretune/).
 
 New here? Start with [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). What still needs real hardware,
 signing certificates or vendor information is tracked in [docs/OPEN_ITEMS.md](docs/OPEN_ITEMS.md).
