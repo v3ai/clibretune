@@ -241,8 +241,14 @@ int main(void) {
     {   /* the icon images the mock assembled from _NET_WM_ICON */
         char *iname = (char *)malloc(strlen(mock) + 8);
         char *icon;
+        int tries;
         strcpy(iname, mock); strcat(iname, ".icon");
-        icon = lt_file_read(iname, NULL);
+        /* written when the mock handles DestroyWindow, which may still be under way */
+        icon = NULL;
+        for (tries = 0; tries < 250 && icon == NULL; tries++) {
+            icon = lt_file_read(iname, NULL);
+            if (icon == NULL) lt_plat_sleep_ms(20);
+        }
         CHECK(icon != NULL);
         if (icon != NULL) {
             CHECK(strcmp(icon, "16x16 ff000010 80123410\n24x24 ff000018 80123418\n"

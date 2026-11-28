@@ -168,8 +168,9 @@ try:
                     break
                 lines.append("%dx%d %08x %08x" % (iw, ih, px[0], px[-1]))
                 i += 2 + iw * ih
-            with open(path + ".icon", "w") as f:
+            with open(path + ".icon.tmp", "w") as f:     # rename: never read half written
                 f.write("".join(l + "\n" for l in lines))
+            os.replace(path + ".icon.tmp", path + ".icon")
             fb.save(path + ".fb")
         elif op == 18:       # ChangeProperty: collect _NET_WM_ICON (Replace, then Append chunks)
             prop, ptype, fmt = struct.unpack("<IIB", rest[4:13])
