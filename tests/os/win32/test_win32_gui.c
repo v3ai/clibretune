@@ -16,6 +16,37 @@
 
 #define W32T_CLASS L"clibretuneWindow"
 
+/* opaque red icon with a transparent top-left pixel */
+static void w32t_icon(lt_u32 *argb, int size)
+{
+    int i;
+    for (i = 0; i < size * size; i++) {
+        argb[i] = 0xFFE0442BUL;
+    }
+    argb[0] = 0;
+}
+
+/* width of an icon's colour bitmap, 0 if unknown */
+static int w32t_icon_w(HICON ic)
+{
+    ICONINFO ii;
+    BITMAP bm;
+    int wd = 0;
+    if (ic == NULL || !GetIconInfo(ic, &ii)) {
+        return 0;
+    }
+    if (ii.hbmColor != NULL && GetObjectW(ii.hbmColor, (int)sizeof(bm), &bm) != 0) {
+        wd = (int)bm.bmWidth;
+    }
+    if (ii.hbmColor != NULL) {
+        (void)DeleteObject(ii.hbmColor);
+    }
+    if (ii.hbmMask != NULL) {
+        (void)DeleteObject(ii.hbmMask);
+    }
+    return wd;
+}
+
 static int w32t_next(lt_backend *b, lt_event *ev, int want)
 {
     int i;
@@ -54,6 +85,22 @@ LT_TEST(test_win32_window)
 
     LT_CHECK(w32t_next(b, &ev, LT_EV_EXPOSE));
 
+    /* window and class icons from the renderer: big at SM_CXICON, small at SM_CXSMICON */
+    hw = FindWindowW(W32T_CLASS, NULL);
+    LT_CHECK(b->set_icon != NULL);
+    if (b->set_icon != NULL && hw != NULL) {
+        HICON big, sm;
+        b->set_icon(b, w32t_icon);
+        big = (HICON)SendMessageW(hw, WM_GETICON, (WPARAM)ICON_BIG, 0);
+        sm = (HICON)SendMessageW(hw, WM_GETICON, (WPARAM)ICON_SMALL, 0);
+        LT_CHECK(big != NULL && sm != NULL && big != sm);
+        LT_CHECK((HICON)GetClassLongPtrW(hw, GCLP_HICON) == big);
+        LT_CHECK((HICON)GetClassLongPtrW(hw, GCLP_HICONSM) == sm);
+        if (w32t_icon_w(big) > 0) {
+            LT_CHECK(w32t_icon_w(big) >= 16 && w32t_icon_w(sm) >= 16);
+            LT_CHECK(w32t_icon_w(big) >= w32t_icon_w(sm));
+        }
+    }
     lt_canvas_init(&c, w, h);
     {
         int i;

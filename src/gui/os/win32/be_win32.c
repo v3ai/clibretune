@@ -53,6 +53,9 @@ typedef struct wb_state {
     HGDIOBJ dib_old;            /* the DC's original bitmap */
     void *dib_px;
     int dib_w, dib_h;
+    lt_appicon_fn icon_fn;      /* set_icon renderer (re-run when the dpi changes), or NULL */
+    HICON icon_big, icon_small; /* window and class icons we own */
+    int icon_dpi;               /* dpi the icons were made for */
 } wb_state;
 
 /* ---- dynamically bound user32 DPI entry points (Win10+; absent earlier) ---- */
@@ -60,6 +63,7 @@ typedef UINT (WINAPI *wb_dpi_sys_fn)(void);
 typedef UINT (WINAPI *wb_dpi_win_fn)(HWND);
 typedef BOOL (WINAPI *wb_set_ctx_fn)(HANDLE);
 typedef BOOL (WINAPI *wb_adjust_dpi_fn)(LPRECT, DWORD, BOOL, DWORD, UINT);
+typedef int (WINAPI *wb_metrics_dpi_fn)(int, UINT);
 
 static void (*wb_user32_proc(const char *name))(void)
 {
@@ -310,6 +314,122 @@ static void wb_blit_rect(wb_state *w, HDC dc, lt_rect r)
 }
 
 /* ---- window procedure ---- */
+/* ---- window icons ---- */
+/* system metric (SM_CXICON, SM_CXSMICON) at the given dpi */
+static int wb_metric(int idx, UINT dpi)
+{
+    wb_metrics_dpi_fn fn = (wb_metrics_dpi_fn)wb_user32_proc("GetSystemMetricsForDpi");
+    int v = 0;
+    if (fn != NULL) {
+        v = fn(idx, dpi);
+    }
+    if (v <= 0) {
+        v = GetSystemMetrics(idx);
+    }
+    return LT_CLAMP(v, 16, 256);
+}
+
+/* an alpha icon of size x size from render: a 32-bit top-down DIB section with straight alpha
+ * (what icons use) and an all-zero mask, which the alpha channel overrides */
+static HICON wb_make_icon(lt_appicon_fn render, int size)
+{
+    BITMAPV5HEADER bi;
+    ICONINFO ii;
+    HBITMAP color, mask;
+    HICON ic = NULL;
+    void *bits = NULL;
+    lt_u8 *mbits;
+    HDC dc;
+    memset(&bi, 0, sizeof(bi));
+    bi.bV5Size = (DWORD)sizeof(bi);
+    bi.bV5Width = (LONG)size;
+    bi.bV5Height = -(LONG)size;
+    bi.bV5Planes = 1;
+    bi.bV5BitCount = 32;
+    bi.bV5Compression = BI_BITFIELDS;
+    bi.bV5RedMask = 0x00FF0000UL;
+    bi.bV5GreenMask = 0x0000FF00UL;
+    bi.bV5BlueMask = 0x000000FFUL;
+    bi.bV5AlphaMask = 0xFF000000UL;
+    dc = GetDC(NULL);
+    color = CreateDIBSection(dc, (const BITMAPINFO *)&bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (dc != NULL) {
+        (void)ReleaseDC(NULL, dc);
+    }
+    if (color == NULL || bits == NULL) {
+        if (color != NULL) {
+            (void)DeleteObject(color);
+        }
+        return NULL;
+    }
+    /* 0xAARRGGBB words are B, G, R, A bytes in memory: the DIB's layout */
+    memset(bits, 0, (size_t)size * (size_t)size * 4U);
+    render((lt_u32 *)bits, size);
+    (void)GdiFlush();
+    mbits = (lt_u8 *)lt_calloc((size_t)size, (size_t)((size + 15) / 16 * 2));
+    mask = CreateBitmap(size, size, 1, 1, mbits);
+    lt_free(mbits);
+    if (mask != NULL) {
+        memset(&ii, 0, sizeof(ii));
+        ii.fIcon = TRUE;
+        ii.hbmMask = mask;
+        ii.hbmColor = color;
+        ic = CreateIconIndirect(&ii);
+        (void)DeleteObject(mask);
+    }
+    (void)DeleteObject(color);
+    return ic;
+}
+
+static void wb_icons_free(wb_state *w)
+{
+    if (w->icon_big != NULL) {
+        (void)DestroyIcon(w->icon_big);
+    }
+    if (w->icon_small != NULL) {
+        (void)DestroyIcon(w->icon_small);
+    }
+    w->icon_big = NULL;
+    w->icon_small = NULL;
+}
+
+/* make the icons for the window's dpi and hand them to the window and its class */
+static void wb_apply_icons(wb_state *w)
+{
+    HICON big, small_ic, ob, os;
+    UINT dpi;
+    if (w->icon_fn == NULL || w->hwnd == NULL) {
+        return;
+    }
+    dpi = w->dpi >= 48 ? w->dpi : 96;
+    big = wb_make_icon(w->icon_fn, wb_metric(SM_CXICON, dpi));
+    small_ic = wb_make_icon(w->icon_fn, wb_metric(SM_CXSMICON, dpi));
+    if (big == NULL || small_ic == NULL) {
+        if (big != NULL) {
+            (void)DestroyIcon(big);
+        }
+        if (small_ic != NULL) {
+            (void)DestroyIcon(small_ic);
+        }
+        return;
+    }
+    (void)SendMessageW(w->hwnd, WM_SETICON, (WPARAM)ICON_BIG, (LPARAM)big);
+    (void)SendMessageW(w->hwnd, WM_SETICON, (WPARAM)ICON_SMALL, (LPARAM)small_ic);
+    (void)SetClassLongPtrW(w->hwnd, GCLP_HICON, (LONG_PTR)big);
+    (void)SetClassLongPtrW(w->hwnd, GCLP_HICONSM, (LONG_PTR)small_ic);
+    ob = w->icon_big;
+    os = w->icon_small;
+    w->icon_big = big;
+    w->icon_small = small_ic;
+    w->icon_dpi = (int)dpi;
+    if (ob != NULL) {
+        (void)DestroyIcon(ob);
+    }
+    if (os != NULL) {
+        (void)DestroyIcon(os);
+    }
+}
+
 static LRESULT CALLBACK wb_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     wb_state *w;
@@ -366,6 +486,9 @@ static LRESULT CALLBACK wb_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             (void)SetWindowPos(hwnd, NULL, (int)sug->left, (int)sug->top,
                                (int)(sug->right - sug->left), (int)(sug->bottom - sug->top),
                                SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        if (w->icon_fn != NULL && (int)w->dpi != w->icon_dpi) {
+            wb_apply_icons(w);          /* sharp icons at the new dpi */
         }
         e = wb_new_event(w, LT_EV_SCALE);
         if (e != NULL) {
@@ -571,7 +694,19 @@ static void wb_close(lt_backend *b)
         (void)UnregisterClassW(WB_CLASS_NAME, w->hinst);
         w->class_ok = 0;
     }
+    wb_icons_free(w);               /* after the window and class that used them */
+    w->icon_fn = NULL;
     w->canvas = NULL;
+}
+
+static void wb_set_icon(lt_backend *b, lt_appicon_fn render)
+{
+    wb_state *w = (wb_state *)b->impl;
+    if (w == NULL || !w->opened || render == NULL) {
+        return;
+    }
+    w->icon_fn = render;
+    wb_apply_icons(w);
 }
 
 static void wb_pump(wb_state *w)
@@ -929,6 +1064,7 @@ lt_backend *lt_backend_win32_create(void)
     b->beep = wb_beep;
     b->present_rects = wb_present_rects;
     b->canvas_pixels = wb_canvas_pixels;
+    b->set_icon = wb_set_icon;
     b->impl = w;
     return b;
 }
