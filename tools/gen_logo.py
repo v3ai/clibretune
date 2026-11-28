@@ -5,10 +5,16 @@ the two in step.
 
     tools/gen_logo.py            writes assets/logo/clibretune.svg (full, for 48 px and up) and
                                  assets/logo/clibretune-small.svg (no ticks, heavier strokes, for
-                                 16-32 px), and site/favicon.svg (the small one)
+                                 16-32 px), and site/favicon.svg (the small one); then builds
+                                 tools/gen_ico.c with the app's renderer and writes
+                                 assets/logo/clibretune.ico (the Windows .exe icon)
+The web UI's favicon (src/gui/be_web.c) is the small SVG as string literals: update it too
+(tests/test_web.c compares the two).
 """
 import math
 import os
+import shutil
+import subprocess
 
 S = 512
 BG, FG, RED = "#0e0f11", "#ecebe8", "#e0442b"
@@ -60,6 +66,16 @@ def main():
     open(os.path.join(d, "clibretune.svg"), "w").write(logo(False))
     open(os.path.join(d, "clibretune-small.svg"), "w").write(logo(True))
     open(os.path.join(root, "site", "favicon.svg"), "w").write(logo(True))
+    cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("gcc")
+    if not cc:
+        print("gen_logo: no C compiler, assets/logo/clibretune.ico not rewritten")
+        return
+    os.makedirs(os.path.join(root, "build"), exist_ok=True)
+    exe = os.path.join(root, "build", "gen_ico")
+    subprocess.check_call([cc, "-O2", "-I" + os.path.join(root, "src"),
+                           os.path.join(root, "tools", "gen_ico.c"),
+                           os.path.join(root, "src", "app", "app_icon.c"), "-lm", "-o", exe])
+    subprocess.check_call([exe, os.path.join(d, "clibretune.ico")])
 
 
 if __name__ == "__main__":

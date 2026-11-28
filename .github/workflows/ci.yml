@@ -83,6 +83,9 @@ jobs:
       - name: Run
         shell: cmd
         run: build\clibretune.exe --version
+      - name: Icon resource is in the exe
+        shell: cmd
+        run: dumpbin /headers build\clibretune.exe | findstr /c:".rsrc"
 
   windows-mingw:
     name: windows / MinGW (msys2)
@@ -104,3 +107,4 @@ jobs:
           ./build.sh test
           ./build.sh app
           ./build/clibretune.exe --version
+          objdump -h build/clibretune.exe | grep -q '\.rsrc'   # the icon resource

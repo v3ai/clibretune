@@ -3,6 +3,7 @@
 *.bat text eol=crlf
 *.ttf binary
 *.png binary
+*.ico binary
 *.mlg binary
 # one registration line per feature: concurrent additions merge cleanly
 src/app/app_features.c merge=union

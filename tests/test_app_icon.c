@@ -1,5 +1,6 @@
 /* test_app_icon.c - the procedurally drawn logo (src/app/app_icon.c): transparency outside the
- * tile, the colours of its parts, the small variant at small sizes, sane pixel values. */
+ * tile, the colours of its parts, the small variant at small sizes, sane pixel values, and the
+ * committed Windows icon file made from it. */
 #include <stdlib.h>
 #include "lt_test.h"
 #include "../src/app/app_icon.h"
@@ -125,10 +126,77 @@ LT_TEST(test_icon_values)
     }
 }
 
+static unsigned long ait_le(const unsigned char *p, int n)
+{
+    unsigned long v = 0;
+    while (n-- > 0) { v = (v << 8) | p[n]; }
+    return v;
+}
+
+static unsigned long ait_be32(const unsigned char *p)
+{
+    return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | ((unsigned long)p[2] << 8) |
+           (unsigned long)p[3];
+}
+
+/* assets/logo/clibretune.ico (the .exe icon, tools/gen_ico.c) holds the renderer's images:
+ * 16..48 px as BMP (compared pixel by pixel), 64..256 px as RGBA PNG */
+LT_TEST(test_icon_ico)
+{
+    static const int sizes[7] = { 16, 24, 32, 48, 64, 128, 256 };
+    size_t len = 0;
+    unsigned char *d = (unsigned char *)lt_file_read("assets/logo/clibretune.ico", &len);
+    int i;
+    LT_CHECK(d != NULL && len > 6 + 7 * 16);
+    if (d == NULL || len <= 6 + 7 * 16) { lt_free(d); return; }
+    LT_CHECK(ait_le(d, 2) == 0 && ait_le(d + 2, 2) == 1 && ait_le(d + 4, 2) == 7);
+    for (i = 0; i < 7; i++) {
+        const unsigned char *e = d + 6 + 16 * i;
+        unsigned long sz = ait_le(e + 8, 4), off = ait_le(e + 12, 4);
+        int n = sizes[i];
+        LT_CHECK((int)(e[0] == 0 ? 256 : e[0]) == n && (int)(e[1] == 0 ? 256 : e[1]) == n);
+        LT_CHECK(ait_le(e + 4, 2) == 1 && ait_le(e + 6, 2) == 32);
+        LT_CHECK(off + sz <= len && sz > 40);
+        if (off + sz > len || sz <= 40) { continue; }
+        if (n <= 48) {
+            const unsigned char *b = d + off;
+            lt_u32 *p = ait_render(n, 0);
+            int x, y, bad = 0;
+            LT_CHECK(ait_le(b, 4) == 40 && (int)ait_le(b + 4, 4) == n &&
+                     (int)ait_le(b + 8, 4) == 2 * n);
+            LT_CHECK(ait_le(b + 14, 2) == 32 && sz >= 40UL + (unsigned long)(n * n * 4));
+            if (p != NULL && sz >= 40UL + (unsigned long)(n * n * 4)) {
+                for (y = 0; y < n; y++) {
+                    for (x = 0; x < n; x++) {       /* bottom-up B, G, R, A */
+                        lt_u32 v = (lt_u32)ait_le(b + 40 + 4 * ((n - 1 - y) * n + x), 4);
+                        lt_u32 w = p[y * n + x];
+                        int c;
+                        for (c = 0; c < 4; c++) {
+                            long dv = (long)((v >> (8 * c)) & 0xFFUL);
+                            dv -= (long)((w >> (8 * c)) & 0xFFUL);
+                            if (labs(dv) > 2) { bad++; }
+                        }
+                    }
+                }
+            }
+            LT_CHECK(bad == 0);
+            free(p);
+        } else {
+            static const unsigned char sig[8] = { 137, 80, 78, 71, 13, 10, 26, 10 };
+            const unsigned char *b = d + off;
+            LT_CHECK(memcmp(b, sig, 8) == 0 && memcmp(b + 12, "IHDR", 4) == 0);
+            LT_CHECK((int)ait_be32(b + 16) == n && (int)ait_be32(b + 20) == n);
+            LT_CHECK(b[24] == 8 && b[25] == 6);     /* 8 bits per channel, RGBA */
+        }
+    }
+    lt_free(d);
+}
+
 int main(void)
 {
     LT_RUN(test_icon_parts);
     LT_RUN(test_icon_variant);
     LT_RUN(test_icon_values);
+    LT_RUN(test_icon_ico);
     LT_TEST_MAIN_END
 }

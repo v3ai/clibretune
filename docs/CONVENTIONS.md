@@ -120,7 +120,10 @@ build.bat                                                      # MSVC
 Windows builds use the console subsystem so `--help` prints; add `-mwindows` to `LDFLAGS` for a
 console-less release build. Object files and test binaries live in `build/obj-<target>-<hash>/`
 (one directory per compiler/flags combination, so different configurations never clobber each
-other); `build/clibretune[.exe]` is the app.
+other); `build/clibretune[.exe]` is the app. The Windows .exe carries the program icon from
+`packaging/windows/clibretune.rc` (`assets/logo/clibretune.ico`, written by `tools/gen_ico.c`
+from the app's own logo renderer): build.sh compiles it with `windres` (the compiler's prefix,
+or `WINDRES`; skipped with a note when absent), build.bat with `rc.exe`.
 
 ## Checking your work (THE gate)
 ```

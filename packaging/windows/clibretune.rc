@@ -1,0 +1,6 @@
+/* clibretune.rc - Windows resources of clibretune.exe: the program icon that Explorer, the
+ * taskbar (pinned) and shortcuts show; the running window gets the same logo from the Win32
+ * backend. assets/logo/clibretune.ico is written by tools/gen_ico.c (tools/gen_logo.py).
+ * Compiled from the repository root (build.sh: windres; build.bat: rc.exe), so the path is
+ * relative to it. */
+1 ICON "assets/logo/clibretune.ico"

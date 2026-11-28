@@ -84,10 +84,12 @@ jobs:
           # Console build: --help/--version print to the terminal.
           LDFLAGS="-static" ./build.sh app
           ./build/clibretune.exe --version
+          objdump -h build/clibretune.exe | grep -q '\.rsrc'   # the icon resource (windres)
           cp build/clibretune.exe dist/clibretune-windows-x86_64.exe
           # GUI-subsystem build: no console window when double-clicked.
           rm -rf build/obj-*
           LDFLAGS="-static -mwindows" ./build.sh app
+          objdump -h build/clibretune.exe | grep -q '\.rsrc'
           cp build/clibretune.exe dist/clibretune-windows-x86_64-gui.exe
           ./build/clibretune.exe --version || true
       - uses: actions/upload-artifact@v4

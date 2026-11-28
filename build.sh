@@ -109,8 +109,31 @@ done
 wait
 [ ! -f "$OBJDIR/.fail" ] || { echo "build failed" >&2; exit 1; }
 
+# Windows: the program icon (packaging/windows/clibretune.rc) as a COFF object for the app.
+# windres comes with the compiler's binutils (x86_64-w64-mingw32-gcc ->
+# x86_64-w64-mingw32-windres, gcc/cc on msys2 -> windres); WINDRES overrides. Without it the
+# .exe just has no icon resource.
+win_resources() {
+    ccword=${CC##* }
+    case $ccword in
+        *gcc*) pre=${ccword%gcc*} ;;
+        *clang*) pre=${ccword%clang*} ;;
+        *) pre= ;;
+    esac
+    WINDRES=${WINDRES:-${pre}windres}
+    if command -v "$WINDRES" >/dev/null 2>&1; then
+        echo "RC packaging/windows/clibretune.rc"
+        $WINDRES -O coff -i packaging/windows/clibretune.rc -o "$OBJDIR/clibretune_rc.o" || exit 1
+        RES_OBJ="$OBJDIR/clibretune_rc.o"
+    else
+        echo "note: $WINDRES not found, build/clibretune$EXE gets no icon resource" >&2
+    fi
+}
+
 case $target in
     app)
+        RES_OBJ=""
+        if [ "$TARGET" = windows ]; then win_resources; fi
         echo "LD build/clibretune$EXE"
         mkdir -p build
         # main.c is compiled here on every build, so it carries the build id (git commit)
@@ -118,7 +141,7 @@ case $target in
         if [ "$BUILD_ID" != dev ] && [ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]; then
             BUILD_ID="$BUILD_ID+local"
         fi
-        $CC $CFLAGS "-DLT_BUILD_ID=\"$BUILD_ID\"" -Isrc src/main.c $OBJS \
+        $CC $CFLAGS "-DLT_BUILD_ID=\"$BUILD_ID\"" -Isrc src/main.c $OBJS $RES_OBJ \
             -o "build/clibretune$EXE.$$.tmp" $LDFLAGS $LIBS
         mv -f "build/clibretune$EXE.$$.tmp" "build/clibretune$EXE"
         ;;
