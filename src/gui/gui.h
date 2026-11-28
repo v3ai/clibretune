@@ -347,6 +347,9 @@ typedef struct lt_event {
 /* ------------------------------------------------------------------ */
 /* Backend interface. Exactly one backend is active per run.          */
 typedef struct lt_backend lt_backend;
+/* Application icon renderer: fills argb[size * size] (row-major, top row first) with straight
+ * (not premultiplied) 0xAARRGGBB pixels of the icon drawn at size x size pixels. */
+typedef void (*lt_appicon_fn)(lt_u32 *argb, int size);
 struct lt_backend {
     const char *name;           /* "x11", "win32", "web", "tty" */
     lt_bool cell_mode;          /* tty: draws into lt_cells */
@@ -395,6 +398,10 @@ struct lt_backend {
      * pointer than last time means the contents are gone (redraw and present everything).
      * NULL = not available now (the app keeps its own canvas). Through lt_backend_canvas_pixels. */
     lt_u32 *(*canvas_pixels)(lt_backend *b, int w, int h);
+    /* Window / application icon, set once after open: the backend calls render for every size
+     * it needs (X11 _NET_WM_ICON 16..256, Win32 small and big icons at the window's dpi, Cocoa
+     * the dock icon). NULL = the backend shows no icon (tty; web serves its favicon itself). */
+    void (*set_icon)(lt_backend *b, lt_appicon_fn render);
     void *impl;
 };
 
@@ -416,6 +423,8 @@ int    lt_backend_beep(lt_backend *b);
 void   lt_backend_present_rects(lt_backend *b, lt_canvas *canvas, const lt_rect *rects, int n);
 /* backend-owned canvas memory (see canvas_pixels) or NULL when unsupported */
 lt_u32 *lt_backend_canvas_pixels(lt_backend *b, int w, int h);
+/* hand the backend its icon renderer (see set_icon); returns 1 when the backend shows one */
+int    lt_backend_set_icon(lt_backend *b, lt_appicon_fn render);
 /* "Xft.dpi: N" from an X resource-manager string; 0.0 if absent (exposed for tests) */
 double lt_x11_parse_xft_dpi(const char *resources);
 /* XSETTINGS blob -> Xft/DPI (dpi) and Gdk/WindowScalingFactor; 0 ok, -1 malformed */

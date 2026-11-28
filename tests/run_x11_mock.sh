@@ -14,7 +14,7 @@ ${CC:-gcc} -Wall -Wextra $PLAT_CPPFLAGS -Isrc -o build/test_x11 tests/test_x11.c
 # shmforeign: the server maps another segment (container with its own IPC namespace) -> PutImage
 RC=0
 for MODE in desktop bare shmfail shmforeign; do
-    rm -f "$S"
+    rm -f "$S" "$S.icon"
     LT_X11_MOCK_MODE=$MODE python3 tests/x11_mock.py "$S" &
     P=$!
     i=0; while [ ! -S "$S" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done

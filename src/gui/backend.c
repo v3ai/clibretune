@@ -170,3 +170,10 @@ lt_u32 *lt_backend_canvas_pixels(lt_backend *b, int w, int h)
     if (b == NULL || b->canvas_pixels == NULL || w <= 0 || h <= 0) { return NULL; }
     return b->canvas_pixels(b, w, h);
 }
+
+int lt_backend_set_icon(lt_backend *b, lt_appicon_fn render)
+{
+    if (b == NULL || b->set_icon == NULL || render == NULL) { return 0; }
+    b->set_icon(b, render);
+    return 1;
+}

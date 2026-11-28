@@ -51,6 +51,7 @@ typedef struct x11 {
     int seq;
     lt_u32 a_prot, a_del, a_netname, a_utf8;
     lt_u32 a_wmstate, a_maxh, a_maxv, a_fs;
+    lt_u32 a_icon;           /* _NET_WM_ICON */
     int fullscreen;
     int root_w, root_h;
     double xft_dpi;          /* from RESOURCE_MANAGER, 0 = none */
@@ -741,6 +742,50 @@ static void change_prop(x11 *x, lt_buf *b, lt_u32 prop, lt_u32 type, int fmt, co
     p32(x, b, (lt_u32)units);
     lt_buf_append(b, data, bytes);
     req_end(x, b);
+}
+
+/* _NET_WM_ICON: CARDINAL[] of width, height, then width*height ARGB pixels (straight alpha,
+ * row-major) per image. On the wire each CARDINAL of a format-32 property is 4 bytes in the
+ * client's byte order (Xlib's XChangeProperty wants a C long per item instead, 8 bytes on LP64;
+ * this backend speaks the protocol itself, so that rule does not apply here). All sizes come to
+ * ~90 000 words, more than one request may carry: the first chunk replaces the property, the
+ * rest are appended (mode 2), each within the server's maximum request length. */
+static const int x_icon_sizes[7] = { 16, 24, 32, 48, 64, 128, 256 };
+
+static void x_set_icon(lt_backend *be, lt_appicon_fn render) {
+    x11 *x = (x11 *)be->impl;
+    lt_buf data, b;
+    lt_u32 *px;
+    size_t words, off, chunk;
+    int k, i, n;
+    if (!x || !x->win || x->dead || !x->a_icon || !render) return;
+    px = (lt_u32 *)lt_malloc(sizeof(lt_u32) * 256U * 256U);
+    lt_buf_init(&data);
+    for (k = 0; k < 7; k++) {
+        n = x_icon_sizes[k];
+        memset(px, 0, sizeof(lt_u32) * (size_t)n * (size_t)n);
+        render(px, n);
+        p32(x, &data, (lt_u32)n);
+        p32(x, &data, (lt_u32)n);
+        for (i = 0; i < n * n; i++) p32(x, &data, px[i]);
+    }
+    lt_free(px);
+    words = data.len / 4;
+    /* ChangeProperty is 6 words before the data */
+    chunk = x->maxreq > 1030 ? (size_t)x->maxreq - 6U : 1024U;
+    if (chunk > 16384U) chunk = 16384U;
+    lt_buf_init(&b);
+    for (off = 0; off < words && !x->dead; off += chunk) {
+        size_t m = words - off < chunk ? words - off : chunk;
+        req_begin(&b, 18, off == 0 ? 0 : 2);
+        p32(x, &b, x->win); p32(x, &b, x->a_icon); p32(x, &b, 6);   /* CARDINAL */
+        p8(&b, 32); p8(&b, 0); p8(&b, 0); p8(&b, 0);
+        p32(x, &b, (lt_u32)m);
+        lt_buf_append(&b, data.data + off * 4U, m * 4U);
+        if (req_end(x, &b) < 0) break;
+    }
+    lt_buf_free(&b);
+    lt_buf_free(&data);
 }
 
 static void set_title_impl(lt_backend *be, const char *title) {
@@ -1629,13 +1674,13 @@ lt_backend *lt_backend_x11_create(void) {
     x11 *x;
     lt_backend *be;
     lt_buf b;
-    int sq[8], i, local = 0;
+    int sq[9], i, local = 0;
     lt_stream *s = NULL;
-    static const char *names[8] = { "WM_PROTOCOLS", "WM_DELETE_WINDOW", "_NET_WM_NAME",
+    static const char *names[9] = { "WM_PROTOCOLS", "WM_DELETE_WINDOW", "_NET_WM_NAME",
                                     "UTF8_STRING", "_NET_WM_STATE",
                                     "_NET_WM_STATE_MAXIMIZED_HORZ",
                                     "_NET_WM_STATE_MAXIMIZED_VERT",
-                                    "_NET_WM_STATE_FULLSCREEN" };
+                                    "_NET_WM_STATE_FULLSCREEN", "_NET_WM_ICON" };
     if (!disp || !disp[0]) return NULL;
     if (parse_display(disp, host, sizeof host, &num, path, sizeof path) < 0) return NULL;
     if (path[0]) { s = lt_unix_connect(path); local = 1; }
@@ -1658,8 +1703,8 @@ lt_backend *lt_backend_x11_create(void) {
     if (fetch_keymap(x, &b) < 0) {
         fprintf(stderr, "x11: GetKeyboardMapping failed\n");
     }
-    for (i = 0; i < 8; i++) intern_send(x, &b, names[i], &sq[i]);
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < 9; i++) intern_send(x, &b, names[i], &sq[i]);
+    for (i = 0; i < 9; i++) {
         lt_u32 atom = 0;
         if (wait_reply(x, sq[i], 5000) == 0) atom = r32(x, x->reply + 8);
         drop_reply(x);
@@ -1670,7 +1715,8 @@ lt_backend *lt_backend_x11_create(void) {
         else if (i == 4) x->a_wmstate = atom;
         else if (i == 5) x->a_maxh = atom;
         else if (i == 6) x->a_maxv = atom;
-        else x->a_fs = atom;
+        else if (i == 7) x->a_fs = atom;
+        else x->a_icon = atom;
     }
     fetch_resources(x, &b);
     fetch_xsettings(x, &b);
@@ -1699,6 +1745,7 @@ lt_backend *lt_backend_x11_create(void) {
     be->beep = x_beep;
     be->present_rects = x_present_rects;
     be->canvas_pixels = x_canvas_pixels;
+    be->set_icon = x_set_icon;
     be->impl = x;
     return be;
 }

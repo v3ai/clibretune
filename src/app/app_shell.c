@@ -9,6 +9,7 @@
 #include "app_ext.h"
 #include "feat.h"
 #include "app_ttyshot.h"
+#include "app_icon.h"
 #include "iniext.h"
 #include "search_index.h"
 
@@ -1666,6 +1667,7 @@ int lt_app_open_window(lt_app *app, const char *backend, int w, int h)
         return -1;
     }
     app->cell_mode = be->cell_mode ? 1 : 0;
+    (void)lt_backend_set_icon(be, lt_app_icon_render_straight);
     be->size(be, &w, &h);
     init_surface(app, w, h);
     return 0;

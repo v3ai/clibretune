@@ -29,6 +29,32 @@ static void fill_pattern(lt_canvas *c, lt_rect r, unsigned salt) {
                 (lt_u32)(((unsigned)(x + y) + salt) & 0xFFU);
 }
 
+/* icon renderer: every pixel 0x80RRGG<size>, the first one marked */
+static void test_icon(lt_u32 *argb, int size) {
+    int i;
+    for (i = 0; i < size * size; i++) argb[i] = 0x80123400UL | (lt_u32)size;
+    argb[0] = 0xFF000000UL | (lt_u32)size;
+}
+
+/* total CARDINALs of the _NET_WM_ICON ChangeProperty requests in the mock's log; -1 when a
+ * request had the wrong type or format, or the first did not replace and the rest append */
+static long icon_units(const char *log) {
+    const char *p = log;
+    long sum = 0;
+    int nreq = 0;
+    while ((p = strstr(p, "prop=_NET_WM_ICON ")) != NULL) {
+        int mode = -1, type = -1, fmt = -1;
+        long n = -1;
+        if (sscanf(p, "prop=_NET_WM_ICON mode=%d type=%d fmt=%d n=%ld", &mode, &type, &fmt,
+                   &n) != 4 || type != 6 || fmt != 32 || n <= 0 || mode != (nreq == 0 ? 0 : 2))
+            return -1;
+        sum += n;
+        nreq++;
+        p++;
+    }
+    return sum;
+}
+
 static int count_str(const char *hay, const char *needle) {
     int n = 0;
     const char *p = hay;
@@ -112,6 +138,8 @@ int main(void) {
     }
     b->size(b, &w, &h);
     CHECK(w == 320 && h == 200);
+    CHECK(b->set_icon != NULL);
+    if (b->set_icon != NULL) b->set_icon(b, test_icon);
     lt_canvas_init(&c, 320, 200);
     fill_pattern(&c, lt_rect_make(0, 0, 320, 200), 0);
     /* Bell first: the mock answers the image with events, so once they arrive the Bell
@@ -204,7 +232,27 @@ int main(void) {
         CHECK(strstr(log, "op=20 ") != NULL);
         CHECK(strstr(log, "op=40 ") != NULL);
         CHECK(strstr(log, "op=104 len=1") != NULL);
+        /* 7 icons 16..256 px, each 2 + w*h CARDINALs, in requests within 4096 words */
+        CHECK(icon_units(log) == 7L * 2L + 16L * 16L + 24L * 24L + 32L * 32L + 48L * 48L +
+                                 64L * 64L + 128L * 128L + 256L * 256L);
+        CHECK(count_str(log, "prop=_NET_WM_ICON ") >= 23);
         lt_free(log);
+    }
+    {   /* the icon images the mock assembled from _NET_WM_ICON */
+        char *iname = (char *)malloc(strlen(mock) + 8);
+        char *icon;
+        strcpy(iname, mock); strcat(iname, ".icon");
+        icon = lt_file_read(iname, NULL);
+        CHECK(icon != NULL);
+        if (icon != NULL) {
+            CHECK(strcmp(icon, "16x16 ff000010 80123410\n24x24 ff000018 80123418\n"
+                               "32x32 ff000020 80123420\n48x48 ff000030 80123430\n"
+                               "64x64 ff000040 80123440\n128x128 ff000080 80123480\n"
+                               "256x256 ff000100 80123500\n") == 0);
+            if (strncmp(icon, "16x16", 5) != 0) printf("icon: %s\n", icon);
+        }
+        lt_free(icon);
+        free(iname);
     }
     {   /* the window contents the mock assembled from the image requests */
         char *fbname = (char *)malloc(strlen(mock) + 8);

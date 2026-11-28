@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Fake X server for tests/test_x11.c and tools/bench_present.sh. usage: x11_mock.py SOCKET_PATH
 Logs 'op=<opcode> len=<words>' per request to SOCKET_PATH.log (MIT-SHM requests also log
-'shm=<minor>'). Keeps a framebuffer of the window: PutImage and ShmPutImage write into it, and
+'shm=<minor>'; ChangeProperty of _NET_WM_ICON also logs 'prop=_NET_WM_ICON mode= type= fmt= n=').
+On DestroyWindow the collected _NET_WM_ICON images are listed in SOCKET_PATH.icon, one line
+'WxH <first pixel> <last pixel>' (hex) per image. Keeps a framebuffer of the window: PutImage and ShmPutImage write into it, and
 on DestroyWindow it is saved to SOCKET_PATH.fb ("W H\\n" then W*H*4 bytes B,G,R,0).
 After the first image request it sends Expose (whole window), KeyPress('a'), ButtonPress(1),
 ConfigureNotify (400x300), Expose and ClientMessage (WM_DELETE_WINDOW). Answers GetProperty
@@ -132,6 +134,7 @@ try:
 
     atoms = {}
     next_atom = 100
+    icon = []                 # _NET_WM_ICON CARDINALs
     window = 0x200001
     fb = Fb(1, 1)
     pixmaps = {}              # pixmap id -> Fb
@@ -155,7 +158,26 @@ try:
             w, hh = struct.unpack("<HH", rest[12:16])
             fb = Fb(w, hh)
         elif op == 4:
+            lines = []
+            i = 0
+            while i + 2 <= len(icon):
+                iw, ih = icon[i], icon[i + 1]
+                px = icon[i + 2:i + 2 + iw * ih]
+                if iw * ih == 0 or len(px) != iw * ih:
+                    lines.append("bad %d %d" % (iw, ih))
+                    break
+                lines.append("%dx%d %08x %08x" % (iw, ih, px[0], px[-1]))
+                i += 2 + iw * ih
+            with open(path + ".icon", "w") as f:
+                f.write("".join(l + "\n" for l in lines))
             fb.save(path + ".fb")
+        elif op == 18:       # ChangeProperty: collect _NET_WM_ICON (Replace, then Append chunks)
+            prop, ptype, fmt = struct.unpack("<IIB", rest[4:13])
+            nunits = struct.unpack("<I", rest[16:20])[0]
+            if prop == atoms.get(b"_NET_WM_ICON"):
+                log.write("prop=_NET_WM_ICON mode=%d type=%d fmt=%d n=%d\n" % (b1, ptype, fmt, nunits))
+                vals = list(struct.unpack("<%dI" % nunits, rest[20:20 + 4 * nunits]))
+                icon = vals if b1 == 0 else icon + vals
         elif op == 16:
             nl = struct.unpack("<H", rest[0:2])[0]
             name = bytes(rest[4:4 + nl])
