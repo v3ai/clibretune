@@ -12,6 +12,6 @@ dir /s /b src\*.c | findstr /v /i /c:"\\plat\\posix\\" /c:"\\gui\\os\\unix\\" /c
 rem the program icon (Explorer, taskbar): packaging\windows\clibretune.rc, paths relative to here
 rc /nologo /fo build\clibretune.res packaging\windows\clibretune.rc
 if errorlevel 1 exit /b 1
-cl /nologo /W4 /WX /TC /O2 /Isrc /D_CRT_SECURE_NO_WARNINGS /Fobuild\ /Fe:build\clibretune.exe @build\srcs.txt build\clibretune.res /link ws2_32.lib advapi32.lib gdi32.lib user32.lib shell32.lib setupapi.lib winusb.lib
+cl /nologo /W4 /WX /TC /O2 /Isrc /D_CRT_SECURE_NO_WARNINGS /Fobuild\ /Fe:build\clibretune.exe @build\srcs.txt /link build\clibretune.res ws2_32.lib advapi32.lib gdi32.lib user32.lib shell32.lib setupapi.lib winusb.lib
 if errorlevel 1 exit /b 1
 echo built build\clibretune.exe
