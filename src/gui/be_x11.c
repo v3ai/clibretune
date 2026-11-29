@@ -1188,7 +1188,7 @@ static int x_open(lt_backend *be, const char *title, int w, int h) {
     x11 *x = (x11 *)be->impl;
     lt_buf b;
     lt_u8 tmp[4];
-    const char *cls = "clibretune\0clibretune";
+    static const char cls[] = "clibretune\0clibretune"; /* WM_CLASS: instance, class, each NUL-ended */
     if (!x || x->dead) return -1;
     if (x->win) return 0;
     if (w < 1) w = 1;
@@ -1219,7 +1219,7 @@ static int x_open(lt_backend *be, const char *title, int w, int h) {
     p32(x, &b, 0);
     req_end(x, &b);
     set_title_impl(be, title ? title : "clibretune");
-    change_prop(x, &b, 67, 31, 8, cls, 19);
+    change_prop(x, &b, 67, 31, 8, cls, (int)sizeof(cls));
     if (x->a_prot && x->a_del) {
         if (x->msb) lt_wr_be(tmp, 4, x->a_del); else lt_wr_le(tmp, 4, x->a_del);
         change_prop(x, &b, x->a_prot, 4, 32, tmp, 1);

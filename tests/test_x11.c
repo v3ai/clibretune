@@ -236,6 +236,8 @@ int main(void) {
         CHECK(icon_units(log) == 7L * 2L + 16L * 16L + 24L * 24L + 32L * 32L + 48L * 48L +
                                  64L * 64L + 128L * 128L + 256L * 256L);
         CHECK(count_str(log, "prop=_NET_WM_ICON ") >= 23);
+        /* instance and class both whole, each NUL-ended: desktops match the .desktop file by it */
+        CHECK(strstr(log, "prop=WM_CLASS clibretune|clibretune|\n") != NULL);
         lt_free(log);
     }
     {   /* the icon images the mock assembled from _NET_WM_ICON */

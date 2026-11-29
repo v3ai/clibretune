@@ -179,6 +179,8 @@ try:
                 log.write("prop=_NET_WM_ICON mode=%d type=%d fmt=%d n=%d\n" % (b1, ptype, fmt, nunits))
                 vals = list(struct.unpack("<%dI" % nunits, rest[20:20 + 4 * nunits]))
                 icon = vals if b1 == 0 else icon + vals
+            elif prop == 67:  # WM_CLASS (predefined atom): log it with each NUL shown as '|'
+                log.write("prop=WM_CLASS %s\n" % bytes(rest[20:20 + nunits]).decode("latin-1").replace("\0", "|"))
         elif op == 16:
             nl = struct.unpack("<H", rest[0:2])[0]
             name = bytes(rest[4:4 + nl])
