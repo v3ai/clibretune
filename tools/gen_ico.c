@@ -4,6 +4,8 @@
  *
  *   cc -O2 -Isrc tools/gen_ico.c src/app/app_icon.c -lm -o build/gen_ico
  *   build/gen_ico assets/logo/clibretune.ico
+ *   build/gen_ico --png 256 assets/logo/clibretune-256.png   (one size as a PNG: the Linux
+ *                                                            AppImage icon, packaging/linux)
  * (tools/gen_logo.py runs both after writing the SVGs.)
  *
  * Images 16, 24, 32, 48, 64, 128 and 256 px, 32-bit with alpha: up to 48 px as BMP (every
@@ -254,8 +256,26 @@ int main(int argc, char **argv)
     unsigned long off;
     int i;
     FILE *f;
-    if (argc != 2) { fprintf(stderr, "usage: gen_ico OUT.ico\n"); return 2; }
     memset(&out, 0, sizeof(out));
+    if (argc == 4 && strcmp(argv[1], "--png") == 0) {              /* one size, plain PNG */
+        int n = atoi(argv[2]);
+        lt_u32 *px;
+        if (n < 16 || n > 1024) { fprintf(stderr, "gen_ico: size 16..1024\n"); return 2; }
+        px = (lt_u32 *)malloc(sizeof(lt_u32) * (size_t)n * (size_t)n);
+        if (px == NULL) { fprintf(stderr, "gen_ico: out of memory\n"); return 1; }
+        lt_app_icon_render(px, n, 0);
+        gi_png(&out, px, n);
+        free(px);
+        f = fopen(argv[3], "wb");
+        if (f == NULL || fwrite(out.d, 1, out.n, f) != out.n || fclose(f) != 0) {
+            fprintf(stderr, "gen_ico: cannot write %s\n", argv[3]);
+            return 1;
+        }
+        printf("gen_ico: %s, %lu bytes\n", argv[3], (unsigned long)out.n);
+        free(out.d);
+        return 0;
+    }
+    if (argc != 2) { fprintf(stderr, "usage: gen_ico OUT.ico | gen_ico --png SIZE OUT.png\n"); return 2; }
     for (i = 0; i < GI_N; i++) {
         int n = gi_sizes[i];
         lt_u32 *px = (lt_u32 *)malloc(sizeof(lt_u32) * (size_t)n * (size_t)n);

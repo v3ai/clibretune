@@ -84,8 +84,8 @@ static const char *const mp_1_0[] = {
     "|----------|------|",
     "| Windows (x86-64) | `clibretune-windows-x86_64-gui.exe` (or `clibretune-windows-x86_64.exe`, which also opens a console window) |",
     "| macOS (Apple Silicon and Intel) | `clibretune-macos-universal` |",
-    "| Linux (x86-64) | `clibretune-linux-x86_64` |",
-    "| Linux (ARM64, e.g. Raspberry Pi 4/5 with a 64-bit OS) | `clibretune-linux-aarch64` |",
+    "| Linux (x86-64) | `clibretune-linux-x86_64.AppImage` |",
+    "| Linux (ARM64, e.g. Raspberry Pi 4/5 with a 64-bit OS) | `clibretune-linux-aarch64.AppImage` |",
     "",
     "Each release also has `SHA256SUMS` to check the download against and, for Linux, `50-clibretune.rules` (see below). Put the file anywhere you like, for example in your home folder or on a USB stick: settings are kept in your user configuration folder, not next to the program.",
     "",
@@ -131,11 +131,12 @@ static const char *const mp_1_0[] = {
     "## Linux",
     "",
     "```bash",
-    "chmod +x clibretune-linux-x86_64",
-    "./clibretune-linux-x86_64",
+    "chmod +x clibretune-linux-x86_64.AppImage",
+    "./clibretune-linux-x86_64.AppImage",
     "```",
     "",
-    "(`clibretune-linux-aarch64` on ARM64.) The program needs no libraries beyond those of any desktop: it opens an X11 window (XWayland on Wayland desktops).",
+    "(`clibretune-linux-aarch64.AppImage` on ARM64.) Or make it executable in the file manager (Properties, Permissions) and double-click it. The AppImage is the program file with its logo, which file managers show; it needs FUSE, which desktop distributions have. Without it, run it with",
+    "`--appimage-extract-and-run`, or download the plain program file `clibretune-linux-x86_64` from the same release. The program needs no libraries beyond those of any desktop: it opens an X11 window (XWayland on Wayland desktops).",
     "",
     "### Serial Port Access (Linux)",
     "",
@@ -173,7 +174,7 @@ static const char *const mp_1_0[] = {
     "",
 };
 static const lt_man_part mpp_1[] = {
-    { mp_1_0, 99 },
+    { mp_1_0, 100 },
 };
 
 static const char *const mp_2_0[] = {

@@ -58,8 +58,8 @@ VENDOR_RE = re.compile(_V1 + "|" + _V2, re.I)
 RELEASES = "https://github.com/v3ai/clibretune/releases"
 ISSUES = "https://github.com/v3ai/clibretune/issues"
 
-# The stock Installation page describes installers (.exe setup, .dmg, .deb, AppImage); this
-# program is one native binary per OS (README.md, docs/GETTING_STARTED.md, .github/release-notes.md).
+# The stock Installation page describes installers (.exe setup, .dmg, .deb); this program is one
+# file per OS, on Linux an AppImage (README.md, docs/GETTING_STARTED.md, .github/release-notes.md).
 INSTALL = (
     "## Download\n\n"
     "clibretune is a single program file per operating system: no installer and nothing else to"
@@ -69,8 +69,8 @@ INSTALL = (
     "| Windows (x86-64) | `clibretune-windows-x86_64-gui.exe` (or `clibretune-windows-x86_64.exe`,"
     " which also opens a console window) |\n"
     "| macOS (Apple Silicon and Intel) | `clibretune-macos-universal` |\n"
-    "| Linux (x86-64) | `clibretune-linux-x86_64` |\n"
-    "| Linux (ARM64, e.g. Raspberry Pi 4/5 with a 64-bit OS) | `clibretune-linux-aarch64` |\n\n"
+    "| Linux (x86-64) | `clibretune-linux-x86_64.AppImage` |\n"
+    "| Linux (ARM64, e.g. Raspberry Pi 4/5 with a 64-bit OS) | `clibretune-linux-aarch64.AppImage` |\n\n"
     "Each release also has `SHA256SUMS` to check the download against and, for Linux,"
     " `50-clibretune.rules` (see below). Put the file anywhere you like, for example in your"
     " home folder or on a USB stick: settings are kept in your user configuration folder, not"
@@ -111,11 +111,15 @@ INSTALL = (
     " permission is needed for them.\n\n"
     "## Linux\n\n"
     "```bash\n"
-    "chmod +x clibretune-linux-x86_64\n"
-    "./clibretune-linux-x86_64\n"
+    "chmod +x clibretune-linux-x86_64.AppImage\n"
+    "./clibretune-linux-x86_64.AppImage\n"
     "```\n\n"
-    "(`clibretune-linux-aarch64` on ARM64.) The program needs no libraries beyond those of"
-    " any desktop: it opens an X11 window (XWayland on Wayland desktops).\n\n"
+    "(`clibretune-linux-aarch64.AppImage` on ARM64.) Or make it executable in the file manager"
+    " (Properties, Permissions) and double-click it. The AppImage is the program file with its"
+    " logo, which file managers show; it needs FUSE, which desktop distributions have. Without"
+    " it, run it with `--appimage-extract-and-run`, or download the plain program file"
+    " `clibretune-linux-x86_64` from the same release. The program needs no libraries beyond"
+    " those of any desktop: it opens an X11 window (XWayland on Wayland desktops).\n\n"
     "### Serial Port Access (Linux)\n\n"
     "To use serial ports without root, add your user to the `dialout` group (`uucp` on Arch"
     " and some others):\n\n"
@@ -362,7 +366,7 @@ REWRITES = [
      "table back as it was before the last Send to ECU.\n"),
 ] + manual_fixes.FIXES
 FORBIDDEN_RE = re.compile(r"Install and restart|pop-out icon|Pop out dashboards|popped out|"
-                          r"multi-monitor support|cryptographically signed|AppImage|\.deb\b|"
+                          r"multi-monitor support|cryptographically signed|AppImageLauncher|\.deb\b|"
                           r"\bdpkg\b|\.dmg\b|\.msi\b|setup\.exe|RUST_LOG|\bcargo\b|tauri|"
                           r"crates/|libretune-app|\bnpm\b|WebView|plugin|auto-updat|"
                           r"\.ltlog|Git-based|\bgit (repository|history)|keychain|"

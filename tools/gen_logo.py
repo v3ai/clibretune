@@ -76,6 +76,7 @@ def main():
                            os.path.join(root, "tools", "gen_ico.c"),
                            os.path.join(root, "src", "app", "app_icon.c"), "-lm", "-o", exe])
     subprocess.check_call([exe, os.path.join(d, "clibretune.ico")])
+    subprocess.check_call([exe, "--png", "256", os.path.join(d, "clibretune-256.png")])
 
 
 if __name__ == "__main__":

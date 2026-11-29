@@ -48,7 +48,8 @@ warning-free with gcc and clang for `-std=c89` through `-std=c2x`.
 `TARGET` is `linux`, `macos`, `windows` or `bsd` and is detected from `uname`; it selects the
 per-OS source files (`src/plat/<posix|win32>/`, `src/gui/os/<unix|macos|win32>/`) in
 `tools/target.sh`, never through `#ifdef`. See `docs/CONVENTIONS.md`. Prebuilt binaries for
-Linux (x86-64, ARM64), Windows and macOS (universal) are attached to each release. Every update
+Linux (x86-64, ARM64; as AppImages and as plain program files), Windows and macOS (universal) are
+attached to each release. Every update
 of the website (`site/`) publishes a new release (next patch version, marked Latest) so its download
 buttons always serve a current build; every other push to `main` refreshes the `nightly`
 pre-release. `LT_VERSION=x.y.z ./build.sh app` sets the version the binary reports.
@@ -79,7 +80,9 @@ pre-release. `LT_VERSION=x.y.z ./build.sh app` sets the version the binary repor
   Wrong size? `LT_SCALE_DEBUG=1 ./clibretune` prints every source and the decision; `--version` and
   Help > About show the build.
 - App icon: the windows show the logo on every backend (X11, Windows, the macOS Dock; the web UI's
-  favicon), and the Windows .exe carries it for Explorer. For a Linux menu entry, put the binary on
+  favicon), the Windows .exe carries it for Explorer, and the Linux release is also an AppImage
+  (`tools/make_appimage.sh`: the same binary with the logo and desktop file, so file managers show
+  the logo on the download itself). For a Linux menu entry from the plain binary, put it on
   your `PATH` (e.g. `~/.local/bin/clibretune`) and install the desktop file and the icon:
 
       install -Dm644 packaging/linux/clibretune.desktop ~/.local/share/applications/clibretune.desktop
@@ -209,7 +212,9 @@ GPL-2.0-or-later (see `LICENSE`). Based on the original LibreTune project
 (SIL OFL 1.1, `assets/fonts/OFL.txt`), rasterized by our own TrueType renderer (`src/gui/ttf.c`);
 icons are from Lucide (ISC, `assets/icons/LICENSE`). The 8x16 bitmap font used by the terminal
 backend is GNU Unifont-derived (GPL-2.0-or-later with the font embedding exception); the legacy
-vector font uses Hershey fonts data.
+vector font uses Hershey fonts data. The Linux AppImages start through the AppImage type 2 runtime
+(https://github.com/AppImage/type2-runtime, MIT, a pinned release checked by SHA-256 in
+`.github/workflows/release.yml`); the program inside is the same as the plain Linux binary.
 
 **Bundled ECU definitions and GPL-3.0.** The program embeds 167 unmodified ECU definition files
 (INI) so that a connected ECU gets the right definition offline: Speeduino (GPL-2.0-or-later),
