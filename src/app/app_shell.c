@@ -1418,7 +1418,6 @@ static void app_dialogs(lt_app *app)
         if (res == 1) { lt_app_save_tune(app); lt_app_close_project(app); }
         else if (res == 2) { lt_app_close_project(app); }
     }
-    file_dialog_frame(app);
     lt_ext_overlays(app);
     for (i = 0; i < app->n_dialogs; i++) {
         lt_app_dialog *d = app->dialogs[i];
@@ -1440,6 +1439,8 @@ static void app_dialogs(lt_app *app)
             i--;
         }
     }
+    /* last, so it is the topmost modal: Browse... in a dialog opens it over that dialog */
+    file_dialog_frame(app);
 }
 
 /* sidebar width is stored in logical px; the splitter works in device px. Drag the border

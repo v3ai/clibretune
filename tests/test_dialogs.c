@@ -177,8 +177,34 @@ LT_TEST(elided_field_caption_has_tooltip)
     lt_app_free(app);
 }
 
+/* Browse... in a dialog opens the file dialog over that dialog: the file dialog is the topmost
+ * modal (it was drawn first, so the dialog that opened it covered it). */
+LT_TEST(file_dialog_over_opening_dialog)
+{
+    lt_app *app = lt_app_new();
+    lt_u32 fd_id;
+    int i, top_z = -1, fd_z = -1, n_modal = 0;
+    LT_CHECK(lt_app_new_project_dialog(app) == 0);
+    LT_CHECK(lt_app_screenshot(app, "build/test_dialogs_tmp.ppm", 1100, 760, 2) == 0);
+    lt_app_file_dialog(app, LT_APP_FD_USER0 + 999, LT_UI_FILE_OPEN, NULL, "", "All files|*");
+    LT_CHECK(lt_app_screenshot(app, "build/test_dialogs_fd_over.ppm", 1100, 760, 2) == 0);
+    fd_id = lt_ui_id(app->ui, "Choose file") ^ 0x4D4F44UL;
+    for (i = 0; i < app->ui->nprev; i++) {
+        const ui_prev_layer *L = &app->ui->prev[i];
+        if (L->kind != UL_MODAL) { continue; }
+        n_modal++;
+        if (L->z > top_z) { top_z = L->z; }
+        if (L->id == fd_id) { fd_z = L->z; }
+    }
+    LT_CHECK(n_modal >= 2);
+    LT_CHECK(fd_z >= 0);
+    LT_CHECK(fd_z == top_z);
+    lt_app_free(app);
+}
+
 int main(void)
 {
+    LT_RUN(file_dialog_over_opening_dialog);
     LT_RUN(firmware_flash_blocks_quit);
     LT_RUN(ini_dialogs_render);
     LT_RUN(elided_field_caption_has_tooltip);
