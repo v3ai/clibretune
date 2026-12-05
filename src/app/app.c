@@ -422,6 +422,7 @@ void lt_app_free(lt_app *app)
     lt_free(app->dlg_kinds);
     lt_ui_filedlg_free(&app->fd);
     lt_expr_cache_free(&app->expr);
+    lt_maintain_free(&app->maint);
     lt_buf_free(&app->rtbuf);
     if (app->ui != NULL) { lt_ui_destroy(app->ui); }
     if (app->cell_mode) { lt_cells_free(&app->cells); } else { lt_canvas_free(&app->canvas); }
@@ -447,6 +448,7 @@ lt_pagesrc lt_app_pages(lt_app *app)
 static void rebind(lt_app *app)
 {
     lt_pagesrc ps = lt_app_pages(app);
+    lt_maintain_reset(&app->maint);
     if (app->ini == NULL) { return; }
     lt_varenv_init(&app->varenv, app->ini, &ps, app->rt, app->tune);
     app->varenv.online = (app->conn == LT_APP_ONLINE || app->conn == LT_APP_DEMO);
@@ -840,6 +842,29 @@ static double poll_period_ms(const lt_app *app)
                      ? 60.0 : (double)LT_CLAMP(app->settings.poll_hz, 5, 100));
 }
 
+static void maint_note(void *ud, const lt_ini_const *c, double old_v, double new_v)
+{
+    lt_app *app = (lt_app *)ud;
+    int dg = LT_CLAMP(c->digits, 0, 6);
+    const char *u = c->units != NULL && c->units[0] != '{' ? c->units : "";
+    lt_app_toast(app, 1, "%s set to %.*f%s%s by the ECU (was %.*f). Burn to keep it.",
+                 c->name, dg, new_v, u[0] != '\0' ? " " : "", u, dg, old_v);
+}
+
+/* maintainConstantValue: copy what the ECU reports into the constants it names (rusEFI's
+ * "Grab Closed" / "Grab Fully Open" TPS buttons, ...), sent to the ECU like an edit */
+static void maintain_service(lt_app *app)
+{
+    lt_pagesrc ps;
+    if (app->ini == NULL || app->rt == NULL || app->mem == NULL ||
+        app->ini->n_maintain_constants == 0) { return; }
+    ps = lt_app_pages(app);
+    if (lt_maintain_step(&app->maint, app->ini, &app->varenv.env, &ps, maint_note, app) > 0) {
+        lt_app_edited(app);
+        lt_ini_resolve_dynamic(app->ini, &app->varenv.env);
+    }
+}
+
 /* A realtime request finished: rc 1 = new frame in rtbuf, < 0 = failed. May disconnect. */
 static int rt_finished(lt_app *app, int rc, double now)
 {
@@ -857,6 +882,7 @@ static int rt_finished(lt_app *app, int rc, double now)
     }
     app->frames_ok++;
     app->rate_frames++;
+    maintain_service(app);
     lt_app_tables_service(app);
     if (now - app->rate_t0_ms >= 1000.0) {
         app->data_rate = app->rate_frames * 1000.0 / (now - app->rate_t0_ms);

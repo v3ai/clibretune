@@ -42,6 +42,7 @@ typedef struct fdev {
     double write_t[MAXLOG];
     /* faults */
     int stall, trunc, wr_status, crc_bad_env, short_read, och_nostatus, och_err;
+    int cmd_silent;     /* controller command 'Z': no answer instead of rusEFI's empty OK */
     const char *wr_msg;
     int corrupt_page, corrupt_off;
     int crc_bad;
@@ -254,8 +255,11 @@ static void modern_cmd(fdev *d, const lt_u8 *p, size_t n)
                     (const char *)p + 1);
         reply_status(d, 0, NULL, 0);
         break;
-    case 'Z':
-        break;   /* controller button: no reply */
+    case 'Z':   /* controller button: rusEFI answers with an empty OK (sendOkResponse) */
+        if (!d->cmd_silent) {
+            reply_status(d, 0, NULL, 0);
+        }
+        break;
     default:
         reply_status(d, 0x83, NULL, 0);
         break;
@@ -1496,6 +1500,7 @@ LT_TEST(run_command_and_send_raw)
     const lt_ini_cmd *c;
     static const lt_u8 raw[3] = { 'Z', 9, 9 };
     int base;
+    lt_buf b;
 
     tenv_open(&e, &o, LT_FALSE, LT_ENV_LITTLE, NULL);
     LT_CHECK(lt_proto_connect(e.p) == 0);
@@ -1510,8 +1515,19 @@ LT_TEST(run_command_and_send_raw)
     LT_CHECK(c != NULL && lt_proto_run_command(e.p, c) == 0);
     LT_CHECK(e.dev.nplog == base + 3);
     LT_CHECK(e.dev.plog[base + 1].data[1] == 2 && e.dev.plog[base + 2].data[1] == 3);
-    LT_CHECK(lt_proto_send_raw(e.p, raw, 3) == 0 && e.dev.nplog == base + 4);
-    LT_CHECK(lt_proto_send_raw(e.p, raw, 0) == 0 && e.dev.nplog == base + 4);
+    /* the answers were read: the next realtime poll gets its own frame, not a stale OK */
+    lt_buf_init(&b);
+    LT_CHECK(lt_proto_get_realtime(e.p, &b) == 0 && b.len == 16 && (lt_u8)b.data[0] == 0xA0);
+    /* an ECU that does not answer commands is not an error */
+    e.dev.cmd_silent = 1;
+    c = (const lt_ini_cmd *)lt_map_get(&e.ini->command_idx, "cmdZ");
+    LT_CHECK(lt_proto_run_command(e.p, c) == 0);
+    lt_buf_clear(&b);
+    LT_CHECK(lt_proto_get_realtime(e.p, &b) == 0 && b.len == 16 && (lt_u8)b.data[0] == 0xA0);
+    lt_buf_free(&b);
+    base = e.dev.nplog;
+    LT_CHECK(lt_proto_send_raw(e.p, raw, 3) == 0 && e.dev.nplog == base + 1);
+    LT_CHECK(lt_proto_send_raw(e.p, raw, 0) == 0 && e.dev.nplog == base + 1);
     tenv_close(&e);
 }
 

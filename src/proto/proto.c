@@ -2990,6 +2990,24 @@ int lt_proto_send_raw_response(lt_proto *p, const lt_u8 *bytes, size_t n, int ti
     return raw_exchange(p, bytes, n, 0, timeout_ms, 50, LT_TRUE, reply);
 }
 
+/* One part of a controller command. A framed ECU answers every packet (rusEFI's 'Z' I/O test
+ * command with an empty OK): read that answer here, or the next request (a realtime poll)
+ * would take it for its own and fail. An ECU that stays silent is not an error. */
+static int cmd_send(lt_proto *p, const lt_buf *b)
+{
+    lt_buf r;
+    int rc;
+
+    if (!p->modern || b->len == 0) {
+        return lt_proto_send_raw(p, (const lt_u8 *)b->data, b->len);
+    }
+    lt_buf_init(&r);
+    rc = lt_proto_send_raw_response(p, (const lt_u8 *)b->data, b->len,
+                                    lt_proto_effective_timeout_ms(p), &r);
+    lt_buf_free(&r);
+    return rc == LT_ETIMEOUT ? LT_OK : rc;
+}
+
 static int run_cmd_depth(lt_proto *p, const lt_ini_cmd *cmd, int depth)
 {
     size_t i;
@@ -3014,7 +3032,7 @@ static int run_cmd_depth(lt_proto *p, const lt_ini_cmd *cmd, int depth)
         } else {
             lt_buf_init(&b);
             lt_cmd_parse_string(part->data.p, part->data.n, &b);
-            rc = lt_proto_send_raw(p, (const lt_u8 *)b.data, b.len);
+            rc = cmd_send(p, &b);
             lt_buf_free(&b);
         }
         if (rc) {

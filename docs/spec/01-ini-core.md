@@ -424,6 +424,7 @@ Config structs created lazily on first key in the section.
 ### 7.16 [ConstantsExtensions]
 - `defaultValue = const, v1 v2 v3...` (split_ini_line; join parts[1..] with `,`, split on whitespace; FIRST token parsed f64) -> `default_values[const]`. (Array defaults only keep the first element; lines like `defaultValue = wueAfrTargetOffset, -1.5 -1.4 ...` -> -1.5.)
 - `maintainConstantValue = const, { expr }`: name = text before first `{` trimmed of trailing `,` and spaces; expr = between first `{` and LAST `}` trimmed -> list.
+  Applied by `src/tune/tune_maintain.c` after every realtime frame (app.c `rt_finished`): the first frame after a connect / new INI or tune only records each result; later a scalar, non-string constant is written (as an edit, Burn keeps it) when its result changed since the previous frame and differs from its value by more than half a step (floats: 1e-6 relative). rusEFI's sensor Grab buttons need it (`tpsMax = { calibrationMode == 1 ? calibrationValue : tpsMax }`).
 - `maximumElements = array, cellCount` -> map.
 - `requiresPowerCycle = const` -> list.
 - (also flags like `noMsqSave`/`controllerPriority` are per-constant trailing tokens, ignored.)
