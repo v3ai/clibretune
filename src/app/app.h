@@ -142,6 +142,7 @@ struct lt_app {
     lt_ecu_mem *mem;                 /* ECU shadow (online/demo) */
     lt_ini_rt  *rt;                  /* latest realtime values (NULL w/o ini) */
     lt_varenv   varenv;              /* expression env: ini + pages + rt + pcvars */
+    lt_maintain maint;               /* maintainConstantValue lines (sensor Grab buttons) */
     lt_buf      rtbuf;
     double      last_poll_ms, rate_t0_ms;
     int         rate_frames;

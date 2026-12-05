@@ -168,6 +168,26 @@ typedef struct lt_varenv {
 void lt_varenv_init(lt_varenv *v, const lt_ini *ini, const lt_pagesrc *pages, lt_ini_rt *rt,
                     const lt_tune *pcvars);
 
+/* ---- [ConstantsExtensions] maintainConstantValue (tune_maintain.c) ---- */
+typedef struct lt_maintain {
+    const lt_ini *ini;      /* the INI the compiled lines belong to */
+    lt_expr     **exprs;    /* per line, NULL when it does not compile */
+    double       *last;     /* result of the previous step */
+    lt_u8        *have;     /* last[i] is valid */
+    size_t        n;
+    int           primed;   /* 0: the next step only records results */
+} lt_maintain;
+typedef void (*lt_maintain_note_fn)(void *ud, const lt_ini_const *c, double old_v, double new_v);
+void   lt_maintain_init(lt_maintain *m);     /* an all-zero lt_maintain is initialised too */
+void   lt_maintain_free(lt_maintain *m);
+/* forget the previous results: the next step records only (call on connect / new INI / tune) */
+void   lt_maintain_reset(lt_maintain *m);
+/* Evaluate every line with env and write the constants in ps whose result changed since the
+ * previous step and differs from their value; note() is told of each write. Returns the
+ * number of constants written. */
+size_t lt_maintain_step(lt_maintain *m, const lt_ini *ini, const lt_expr_env *env,
+                        lt_pagesrc *ps, lt_maintain_note_fn note, void *ud);
+
 /* ====================================================================== */
 /* Diff / merge (spec 3)                                                   */
 /* ====================================================================== */
