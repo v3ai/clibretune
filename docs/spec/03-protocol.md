@@ -252,7 +252,8 @@ Tests: ack `[0x84]` -> ECU_STATUS_ERROR code 0x84 msg "Controller Reported a Out
 5. If last_written_page==page -> None; dirty_pages.remove(page).
 `send_burn_command()`: pages = dirty_pages ascending, or [0] if empty; burn each (stop at first error). `dirty_pages()` accessor. Test logic: dirty {2,3}, burn 3 leaves {2}; empty -> [0]; {7,2,15,3,0} burns 0,2,3,7,15. A failed write_page blocks send_burn_command and burn() ("refusing to burn"); write_memory to other page after failed page skips auto-burn instead of failing.
 
-`send_raw_bytes(bytes)` (controller buttons): empty -> OK; modern -> Packet(bytes) no response; legacy -> raw no response.
+`send_raw_bytes(bytes)`: empty -> OK; modern -> Packet(bytes) no response; legacy -> raw no response.
+Controller buttons (`lt_proto_run_command`, C port change): modern -> `send_raw_bytes_with_response(bytes, effective_timeout)`, the reply is discarded and a timeout is not an error (rusEFI answers its `Z` I/O test command with an empty OK; left unread it was taken as the next OCH reply: "OCH response: 1 bytes, expected N"); legacy -> `send_raw_bytes`.
 `send_raw_bytes_with_response(bytes, timeout)`: modern: send_packet, `strip_status_byte(payload,0,"raw command")`. Legacy: clear_input, write_and_wait, read until: elapsed>timeout, or (have data && quiet >50 ms); poll 1 ms; bytes_to_read error with data -> stop else SERIAL_ERROR; buffer 4096. Returns possibly-empty bytes (no error on empty).
 `clear_rx_buffer()`: channel.clear_input if channel.
 
